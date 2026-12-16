@@ -10,9 +10,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/data/binding"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
@@ -157,7 +161,20 @@ func TestContrastAndLegend(t *testing.T) {
 	p := plot.New(s)
 	p.SetStyle(plot.Style{Background: color.Black, Grid: color.Black})
 	im := export(t, p, 400, 240)
-	if extent(im, red).Empty() || extent(im, color.RGBA{0, 255, 0, 255}).Empty() {
+	// Antialiased strokes of a small glyph may not cover a full pixel.
+	redX, greenX := -1, -1
+	for y := range 30 {
+		for x := range im.Bounds().Dx() {
+			c := color.RGBAModel.Convert(im.At(x, y)).(color.RGBA)
+			if c.R > 220 && c.G < 20 && c.B < 20 {
+				redX = x
+			}
+			if c.G > 220 && c.R < 20 && c.B < 20 {
+				greenX = x
+			}
+		}
+	}
+	if redX < 0 || greenX <= redX {
 		t.Fatal("missing Cyrillic legend colors")
 	}
 	p.ShowLegend(false)
@@ -192,14 +209,124 @@ func TestRendererLifecycle(t *testing.T) {
 	r := test.WidgetRenderer(p)
 	defer r.Destroy()
 	p.Resize(fyne.NewSize(400, 240))
+	raster := r.Objects()[0].(*canvas.Raster)
+	if box := extent(raster.Generator(400, 240), red); box.Dy() < 150 {
+		t.Fatal("initial slope:", box)
+	}
 	_ = l.Append(3)
 	_ = l.SetValue(0, 3)
 	_ = l.SetValue(1, 3)
-	if box := extent(export(t, p, 400, 240), red); box.Dy() > 3 || box.Dx() < 250 {
+	if box := extent(raster.Generator(400, 240), red); box.Dy() > 3 || box.Dx() < 250 {
 		t.Fatal(box)
 	}
+	p.Resize(fyne.NewSize(800, 300))
+	if raster.Size() != p.Size() || extent(raster.Generator(800, 300), red).Dx() < 650 {
+		t.Fatal("resize failed")
+	}
 	p.SetSeries()
-	if !extent(export(t, p, 400, 240), red).Empty() {
+	if !extent(raster.Generator(800, 300), red).Empty() {
 		t.Fatal("stale series")
+	}
+}
+
+func TestGroupedBarsAndInvalidAxes(t *testing.T) {
+	blue := plot.Hex("0000ff")
+	p := plot.New(plot.Series{Y: values(2), Mode: plot.Bars, Color: red}, plot.Series{Y: values(1), Mode: plot.Bars, Color: blue})
+	im := export(t, p, 480, 250)
+	a, b := extent(im, red), extent(im, blue)
+	if a.Empty() || b.Empty() || a.Max.X >= b.Min.X || a.Dy() <= b.Dy() {
+		t.Fatal("bar layout:", a, b)
+	}
+	p.SetAxes(plot.Axis{Log: true, Limits: &plot.Range{Min: 0, Max: 100}}, plot.Axis{})
+	if err := p.WritePNG(io.Discard, 400, 250); err == nil {
+		t.Fatal("accepted log(0)")
+	}
+}
+
+// Observe refresh requests: Fyne's software canvas normally ignores Refresh.
+type observedCanvas struct {
+	fyne.Canvas
+	frames atomic.Int32
+}
+
+func (c *observedCanvas) Refresh(fyne.CanvasObject) { c.frames.Add(1) }
+
+type observedDriver struct {
+	fyne.Driver
+	target *observedCanvas
+}
+
+func (d observedDriver) CanvasForObject(fyne.CanvasObject) fyne.Canvas { return d.target }
+
+type observedApp struct {
+	fyne.App
+	driver observedDriver
+}
+
+func (a observedApp) Driver() fyne.Driver { return a.driver }
+
+func TestLiveUpdates(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		app := fyne.CurrentApp()
+		defer fyne.SetCurrentApp(app)
+		target := &observedCanvas{Canvas: test.NewCanvas()}
+		fyne.SetCurrentApp(&observedApp{app, observedDriver{app.Driver(), target}})
+		v := binding.NewFloat()
+		p := plot.New(plot.Series{Y: plot.Cells(v)})
+		r := p.CreateRenderer()
+		defer r.Destroy()
+		advance := func() { time.Sleep(40 * time.Millisecond); synctest.Wait() }
+		advance()
+		target.frames.Store(0)
+		go func() {
+			for i := range 100 {
+				_ = v.Set(float64(i))
+			}
+		}()
+		synctest.Wait()
+		if target.frames.Load() != 0 {
+			t.Fatal("refreshed during a burst")
+		}
+		advance()
+		if got := target.frames.Load(); got != 1 {
+			t.Fatalf("want one trailing refresh, got %d", got)
+		}
+		list := values(0, 1)
+		p.SetSeries(plot.Series{Y: list})
+		advance()
+		target.frames.Store(0)
+		_ = v.Set(100)
+		advance()
+		if target.frames.Load() != 0 {
+			t.Fatal("old cell still subscribed")
+		}
+		_ = list.SetValue(0, 2)
+		advance()
+		if target.frames.Load() != 1 {
+			t.Fatal("list item edit missed")
+		}
+		_ = list.Append(3)
+		advance()
+		if target.frames.Load() != 2 {
+			t.Fatal("list append missed")
+		}
+	})
+}
+
+func TestLogScaleAndAutoscale(t *testing.T) {
+	y := values(10000, 1, 2, 3, 10000)
+	p := plot.New(plot.Series{X: values(0, 1, 10, 100), Y: y, Color: red, Mode: plot.Points, PointSize: 10})
+	p.SetAxes(plot.Axis{Log: true}, plot.Axis{})
+	// Ignore X=0 and the unpaired final Y. Updating both extrema must
+	// expand, then shrink the range around the same three visible points.
+	for _, span := range []float64{1, 500, 0.01} {
+		_ = y.SetValue(1, 2-span)
+		_ = y.SetValue(3, 2+span)
+		im := export(t, p, 480, 270)
+		r := extent(im, red)
+		mid := r.Min.Add(r.Size().Div(2))
+		if r.Dy() < 190 || r.Dx() < 320 || color.RGBAModel.Convert(im.At(mid.X, mid.Y)) != red {
+			t.Fatalf("log X / auto Y: span %g, bounds %v", span, r)
+		}
 	}
 }
