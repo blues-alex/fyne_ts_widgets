@@ -31,6 +31,7 @@ type Grid struct {
 	fields         []cell
 	current        int
 	order          TabOrder
+	focusListeners map[*func()]struct{}
 }
 
 // NewGrid registers rows*cols distinct fields in row-major order.
@@ -125,6 +126,22 @@ func (g *Grid) Focused() (row, col int, ok bool) {
 		}
 	}
 	return 0, 0, false
+}
+
+// AddFocusListener observes editor focus gains and losses, including re-entry
+// into the current cell. Read Focused in fn. Call the returned function to stop.
+func (g *Grid) AddFocusListener(fn func()) func() {
+	if g.focusListeners == nil {
+		g.focusListeners = make(map[*func()]struct{})
+	}
+	g.focusListeners[&fn] = struct{}{}
+	return func() { delete(g.focusListeners, &fn) }
+}
+
+func (g *Grid) notifyFocus() {
+	for fn := range g.focusListeners {
+		(*fn)()
+	}
 }
 
 func (g *Grid) selectCell(i int) {

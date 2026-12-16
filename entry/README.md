@@ -72,7 +72,7 @@ channel := entry.NewFloat(value) // то же значение можно пер
 ## Grid — адресация и навигация
 
 `Grid` объединяет поля в прямоугольную сетку и управляет фокусом. Для отображения
-используйте обычный контейнер Fyne, как в [демо](../examples/plot-demo/main.go).
+используйте обычный контейнер Fyne или [table.New](../table/README.md), как в [демо](../examples/plot-demo/main.go).
 В `NewGrid` передавайте поля по строкам слева направо, без заголовков и кнопок.
 
 ```go
@@ -83,6 +83,7 @@ func (g *Grid) At(row, col int) Field
 func (g *Grid) SetColumn(col int, values ...any) error
 func (g *Grid) Current() (row, col int, ok bool)
 func (g *Grid) Focused() (row, col int, ok bool)
+func (g *Grid) AddFocusListener(fn func()) func()
 func (g *Grid) Index() (index int, ok bool)
 func (g *Grid) Focus(row, col int) error
 func (g *Grid) FocusIndex(index int) error
@@ -159,6 +160,9 @@ if err := grid.Focus(0, 1); err != nil { return err }
   `ok == true` только при фактическом фокусе внутри таблицы.
 - `grid.OnFocusChanged = func(row, col int) { ... }` вызывается при выборе новой
   ячейки. Переход между октетами IPv4 не меняет адрес ячейки.
+- `stop := grid.AddFocusListener(fn)` вызывает `fn` при получении и потере фокуса
+  каждым полем или октетом, включая возврат в ту же ячейку. Внутри `fn` читайте
+  `grid.Focused()`. Вызов `stop()` отключает этот обработчик.
 - При получении фокуса мышью, с клавиатуры или через `Focus` весь текст выделяется.
   Следующий символ заменяет старое значение. Повторный клик внутри активного поля
   позволяет поставить курсор между символами.

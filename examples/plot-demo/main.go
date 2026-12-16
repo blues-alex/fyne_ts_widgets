@@ -17,6 +17,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/blues/fyne_ts_widgets/entry"
 	"github.com/blues/fyne_ts_widgets/plot"
+	"github.com/blues/fyne_ts_widgets/table"
 )
 
 var initial = [3][10]float64{
@@ -41,9 +42,8 @@ func main() {
 	var swatches [5]*canvas.Circle
 	var data [3][10]binding.Float
 	var fields []entry.Field
-	var columns [10]*widget.Button
 	var series [3]plot.Series
-	selected := 9
+	selected := len(data[0]) - 1
 	for i := range data {
 		for j := range data[i] {
 			data[i][j] = binding.NewFloat()
@@ -92,59 +92,81 @@ func main() {
 	}
 	applyColors()
 
-	caption := widget.NewLabel("")
-	selectColumn := func(j int) {
-		columns[selected].Importance = widget.LowImportance
-		columns[selected].Refresh()
-		selected = j
-		columns[j].Importance = widget.HighImportance
-		columns[j].Refresh()
-		caption.SetText(fmt.Sprintf("В легенде: замер № %d", j+1))
-		updateLegend()
-	}
-	grid := container.NewGridWithColumns(11, widget.NewLabel("Замер"))
-	for j := range columns {
-		b := widget.NewButton(strconv.Itoa(j+1), func() { selectColumn(j) })
-		b.Importance = widget.LowImportance
-		columns[j] = b
-		grid.Add(b)
-	}
-	selectColumn(selected)
 	resetting := false
 	for i := range data {
-		grid.Add(widget.NewLabel(names[i]))
 		for j := range data[i] {
 			e := entry.NewFloat(data[i][j])
 			e.OnChanged = func(string) {
-				if !resetting {
-					selectColumn(j)
+				if !resetting && j == selected {
+					updateLegend()
 				}
 			}
 			fields = append(fields, e)
-			grid.Add(e)
 		}
 	}
-	nav, err := entry.NewGrid(len(data), len(columns), fields...)
+	grid, err := entry.NewGrid(len(data), len(data[0]), fields...)
 	if err != nil {
 		panic(err)
 	}
-	nav.SetTabOrder(entry.ByColumn)
-	nav.OnFocusChanged = func(_, col int) { selectColumn(col) }
+	grid.SetTabOrder(entry.ByColumn)
+	view := table.New(grid)
+	if err := view.SetRowLabels(names[:grid.Rows()]...); err != nil {
+		panic(err)
+	}
+	columns := make([]string, grid.Cols())
+	for j := range columns {
+		columns[j] = strconv.Itoa(j + 1)
+	}
+	if err := view.SetColumnLabels(columns...); err != nil {
+		panic(err)
+	}
+
+	caption := widget.NewLabel("")
+	selectColumn := func(j int) {
+		selected = j
+		caption.SetText(fmt.Sprintf("В легенде: замер № %d", j+1))
+		updateLegend()
+	}
+	mode := &widget.Select{Options: append([]string{"Фокус"}, columns...), PlaceHolder: "Фокус"}
+	mode.ExtendBaseWidget(mode)
+	mode.OnChanged = func(string) {
+		if j := mode.SelectedIndex() - 1; j >= 0 {
+			if err := view.HighlightColumn(j); err != nil {
+				dialog.ShowError(err, w)
+				return
+			}
+			selectColumn(j)
+			return
+		}
+		view.FollowFocus()
+		if _, col, ok := grid.Current(); ok {
+			selectColumn(col)
+		} else {
+			selectColumn(grid.Cols() - 1)
+		}
+	}
+	grid.OnFocusChanged = func(_, col int) {
+		if mode.SelectedIndex() == 0 {
+			selectColumn(col)
+		}
+	}
+	mode.SetSelectedIndex(0)
+	view.SetCorner(mode)
 	toolbar.Add(layout.NewSpacer())
 	toolbar.Add(widget.NewButtonWithIcon("Сбросить", theme.ViewRefreshIcon(), func() {
 		resetting = true
 		defer func() { resetting = false }()
 		for j := range columns {
-			if err := nav.SetColumn(j, initial[0][j], initial[1][j], initial[2][j]); err != nil {
+			if err := grid.SetColumn(j, initial[0][j], initial[1][j], initial[2][j]); err != nil {
 				dialog.ShowError(err, w)
 				return
 			}
 		}
 		colors = defaults
 		applyColors()
-		selectColumn(9)
+		mode.SetSelectedIndex(0)
 	}))
-	footer := container.NewVBox(container.NewHBox(widget.NewLabel("Tab — вниз по столбцу · Shift+Tab — назад · Esc — отменить черновик"), layout.NewSpacer(), caption), grid)
+	footer := container.NewVBox(container.NewHBox(widget.NewLabel("Tab — вниз по столбцу · Shift+Tab — назад · Esc — отменить черновик"), layout.NewSpacer(), caption), view)
 	w.SetContent(container.NewPadded(container.NewBorder(container.NewVBox(toolbar, widget.NewSeparator()), footer, nil, nil, p)))
 	w.Resize(fyne.NewSize(1060, 690))
 	w.CenterOnScreen()

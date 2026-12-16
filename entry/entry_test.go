@@ -269,6 +269,30 @@ func TestGridAddresses(t *testing.T) {
 	}
 }
 
+func TestGridFocusListeners(t *testing.T) {
+	e := entry.NewString()
+	g := newGrid(t, 1, 1, e)
+	c := window(t, e)
+	changes := 0
+	g.OnFocusChanged = func(int, int) { changes++ }
+	var states []bool
+	stop := g.AddFocusListener(func() {
+		_, _, ok := g.Focused()
+		states = append(states, ok)
+	})
+	other := 0
+	remove := g.AddFocusListener(func() { other++ })
+	c.Focus(e)
+	remove()
+	c.Unfocus()
+	c.Focus(e)
+	stop()
+	c.Unfocus()
+	if changes != 1 || other != 1 || len(states) != 3 || !states[0] || states[1] || !states[2] {
+		t.Fatalf("logical changes=%d, listener states=%v, other calls=%d", changes, states, other)
+	}
+}
+
 func TestTabOrderAndSelection(t *testing.T) {
 	a, b, d, e := entry.NewInt(), entry.NewInt(), entry.NewInt(), entry.NewInt()
 	g := newGrid(t, 2, 2, a, b, d, e)

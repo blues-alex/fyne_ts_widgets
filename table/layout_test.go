@@ -195,3 +195,28 @@ func TestThemeChangeUpdatesMinimum(t *testing.T) {
 		t.Fatal("old spacing after theme change")
 	}
 }
+
+func TestThemeChangeDuringEdit(t *testing.T) {
+	old := fyne.CurrentApp().Settings().Theme()
+	t.Cleanup(func() { test.ApplyTheme(t, old) })
+	g := grid(t, 2, 2)
+	v := labeled(t, g)
+	v.ColumnLabels[0].SetText("Среднее значение за весь период")
+	v.Refresh()
+	w := window(t, v)
+	e := g.At(0, 0).(*entry.Entry)
+	e.SetText("42")
+	must(t, g.Focus(0, 0))
+	test.ApplyTheme(t, test.NewTheme())
+	w.Resize(v.MinSize())
+	near(t, "last row after theme change", bottom(g.At(1, 0)), v.MinSize().Height)
+	if w.Canvas().Focused() != e || e.SelectedText() != "42" {
+		t.Fatal("theme change interrupted editing")
+	}
+	img := w.Canvas().Capture()
+	for _, o := range []fyne.CanvasObject{g.At(0, 1), g.At(1, 0), v.RowLabels[0], v.ColumnLabels[0]} {
+		if got := background(img, o); got.G <= got.B || got.G == 0 {
+			t.Fatalf("missing new theme's green tint at %v: %v", pos(o), got)
+		}
+	}
+}

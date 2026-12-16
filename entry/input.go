@@ -17,6 +17,7 @@ func (e *Entry) FocusGained() {
 	e.selectAll()
 	if e.grid != nil {
 		e.grid.selectCell(e.index)
+		e.grid.notifyFocus()
 	}
 }
 
@@ -28,6 +29,9 @@ func (e *Entry) FocusLost() {
 		e.ip.auto = false
 	}
 	e.Entry.FocusLost()
+	if e.grid != nil {
+		e.grid.notifyFocus()
+	}
 }
 
 // MouseDown preserves select-all on the first click, then allows normal editing.
