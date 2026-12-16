@@ -5,15 +5,15 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
-	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
 )
 
 type renderer struct {
 	t                *Table
 	objects          []fyne.CanvasObject
-	cells            []*container.ThemeOverride
+	cells            []entry.Field
 	baseTheme        fyne.Theme
 	measures         []*widget.Label
 	rowMark, colMark *canvas.Rectangle
@@ -30,8 +30,7 @@ func (t *Table) CreateRenderer() fyne.WidgetRenderer {
 	g := t.grid
 	for i := range g.Rows() {
 		for j := range g.Cols() {
-			th := &cellTheme{Theme: r.baseTheme}
-			r.cells = append(r.cells, container.NewThemeOverride(g.At(i, j), th))
+			r.cells = append(r.cells, g.At(i, j))
 		}
 	}
 	r.unlisten = g.AddFocusListener(func() {
@@ -65,40 +64,14 @@ func (r *renderer) rebuild() {
 }
 
 func (r *renderer) Refresh() {
-	// Fyne refreshes children before their parent. Rebase the overrides and
-	// invalidate cached editor and off-screen heading sizes before layout.
+	// Off-screen heading probes are not refreshed by Fyne on theme changes.
 	if th := r.t.Theme(); th != r.baseTheme {
 		r.baseTheme = th
-		for _, cell := range r.cells {
-			cell.Theme.(*cellTheme).Theme = th
-			cell.Content.Refresh()
-		}
 		r.measures = nil
 	}
 	r.rebuild()
 	r.Layout(r.t.Size())
 	canvas.Refresh(r.t)
-}
-
-// Only tint the input background. An overlay above an editor would also tint
-// its text, caret, selection, focus ring and validation indicator.
-type cellTheme struct {
-	fyne.Theme
-	tint color.RGBA64
-}
-
-func (t *cellTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
-	base := t.Theme.Color(name, variant)
-	if name != theme.ColorNameInputBackground || t.tint.A == 0 {
-		return base
-	}
-	// color.Color.RGBA returns premultiplied components.
-	r, g, b, a := base.RGBA()
-	left := uint32(65535 - t.tint.A)
-	return color.RGBA64{
-		R: t.tint.R + uint16(r*left/65535), G: t.tint.G + uint16(g*left/65535),
-		B: t.tint.B + uint16(b*left/65535), A: t.tint.A + uint16(a*left/65535),
-	}
 }
 
 func (r *renderer) paint() {
@@ -122,7 +95,6 @@ func (r *renderer) paint() {
 	}
 	rowColor, colColor := resolve(t.style.RowHighlight, 40), resolve(t.style.ColumnHighlight, 40)
 	for i, cell := range r.cells {
-		th := cell.Theme.(*cellTheme)
 		var tint color.RGBA64
 		switch {
 		case i/t.grid.Cols() == row:
@@ -130,9 +102,10 @@ func (r *renderer) paint() {
 		case i%t.grid.Cols() == col:
 			tint = colColor
 		}
-		if th.tint != tint {
-			th.tint = tint
-			cell.Content.Refresh()
+		// Per-cell ThemeOverride scopes make Fyne cache a separate set of
+		// font faces for each editor. Tint only the editor background.
+		if editor, ok := cell.(interface{ SetBackgroundTint(color.Color) }); ok {
+			editor.SetBackgroundTint(tint)
 		}
 	}
 	if row >= 0 && len(t.RowLabels) > 0 {

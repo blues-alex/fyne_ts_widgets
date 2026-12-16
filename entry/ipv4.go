@@ -2,6 +2,7 @@ package entry
 
 import (
 	"errors"
+	"image/color"
 	"net/netip"
 	"strings"
 
@@ -47,6 +48,13 @@ func (ip *IPv4) CreateRenderer() fyne.WidgetRenderer {
 }
 
 func (ip *IPv4) editors() []*Entry { return ip.parts[:] }
+
+// SetBackgroundTint applies the same input background tint to every octet.
+func (ip *IPv4) SetBackgroundTint(tint color.Color) {
+	for _, part := range ip.parts {
+		part.SetBackgroundTint(tint)
+	}
+}
 
 // Disable disables every octet.
 func (ip *IPv4) Disable() {

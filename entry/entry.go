@@ -5,6 +5,7 @@ package entry
 import (
 	"errors"
 	"fmt"
+	"image/color"
 	"math"
 	"strconv"
 	"strings"
@@ -39,16 +40,17 @@ type Entry struct {
 	Validator fyne.StringValidator
 	OnChanged func(string)
 
-	kind     format
-	value    storedValue
-	updating bool
-	focused  bool
-	invalid  bool
-	shift    bool
-	grid     *Grid
-	index    int
-	ip       *IPv4
-	part     int
+	kind           format
+	value          storedValue
+	updating       bool
+	focused        bool
+	invalid        bool
+	backgroundTint color.RGBA64
+	shift          bool
+	grid           *Grid
+	index          int
+	ip             *IPv4
+	part           int
 }
 
 // NewString returns a single-line Unicode field, optionally bound to data.

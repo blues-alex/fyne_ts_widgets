@@ -29,8 +29,8 @@ func (r *renderer) measure() geometry {
 	}
 	for i, cell := range r.cells {
 		row, col := i/len(m.widths), i%len(m.widths)
-		minSize := cell.Content.MinSize()
-		if e, ok := cell.Content.(*entry.Entry); ok {
+		minSize := cell.MinSize()
+		if e, ok := cell.(*entry.Entry); ok {
 			// Fyne reserves one 'M' plus padding and any icons for an Entry.
 			// Replace only that glyph allowance, leaving all the insets intact.
 			width := func(s string) float32 { return fyne.MeasureText(s, textSize, e.TextStyle).Width }
