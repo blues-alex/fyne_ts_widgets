@@ -1,0 +1,35 @@
+# Локальные файлы модулей и рабочего пространства Go
+go.sum
+go.work
+go.work.sum
+
+# Результаты сборки библиотеки и примеров
+/bin/
+/build/
+/dist/
+/examples/plot-demo/plot-demo
+/plot-demo
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.o
+*.wasm
+
+# Тесты, профилирование и отладка
+*.test
+*.prof
+*.pprof
+*.coverprofile
+coverage.out
+coverage.html
+__debug_bin*
+
+# Локальные настройки и временные файлы
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
