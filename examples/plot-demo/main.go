@@ -15,9 +15,9 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-	"github.com/blues/fyne_ts_widgets/entry"
-	"github.com/blues/fyne_ts_widgets/plot"
-	"github.com/blues/fyne_ts_widgets/table"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
+	"github.com/blues-alex/fyne_ts_widgets/plot"
+	"github.com/blues-alex/fyne_ts_widgets/table"
 )
 
 var initial = [3][10]float64{

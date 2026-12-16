@@ -9,7 +9,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
-	"github.com/blues/fyne_ts_widgets/table"
+	"github.com/blues-alex/fyne_ts_widgets/table"
 )
 
 func TestCornerNeedsBothHeaders(t *testing.T) {

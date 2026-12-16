@@ -11,8 +11,8 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-	"github.com/blues/fyne_ts_widgets/entry"
-	"github.com/blues/fyne_ts_widgets/table"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
+	"github.com/blues-alex/fyne_ts_widgets/table"
 )
 
 // Measure the painted background rather than relying on a particular renderer

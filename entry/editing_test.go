@@ -7,7 +7,7 @@ import (
 	"fyne.io/fyne/v2/data/binding"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
-	"github.com/blues/fyne_ts_widgets/entry"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
 )
 
 // Use real cursor and selection events, including right-to-left selection.

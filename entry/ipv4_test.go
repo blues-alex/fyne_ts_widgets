@@ -5,7 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/data/binding"
-	"github.com/blues/fyne_ts_widgets/entry"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
 )
 
 func TestIPv4ReplaceExistingAddress(t *testing.T) {

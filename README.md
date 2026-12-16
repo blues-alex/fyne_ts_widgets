@@ -31,7 +31,7 @@ go -C examples/plot-demo run -mod=mod .
 
 ## Таблица и график в своём приложении
 
-Путь модуля — `github.com/blues/fyne_ts_widgets`. Импортируйте из него `entry`,
+Путь модуля — `github.com/blues-alex/fyne_ts_widgets`. Импортируйте из него `entry`,
 `table` и `plot`, а из `fyne.io/fyne/v2` — `container` и `data/binding`.
 Пример для функции, которая принимает окно `w` типа `fyne.Window` и возвращает `error`:
 

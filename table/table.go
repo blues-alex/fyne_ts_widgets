@@ -8,7 +8,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
-	"github.com/blues/fyne_ts_widgets/entry"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
 )
 
 // Table displays a fixed grid. Use SetText on individual labels followed by

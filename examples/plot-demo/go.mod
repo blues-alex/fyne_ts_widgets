@@ -1,10 +1,10 @@
-module github.com/blues/fyne_ts_widgets/examples/plot-demo
+module github.com/blues-alex/fyne_ts_widgets/examples/plot-demo
 
 go 1.25.0
 
 require (
 	fyne.io/fyne/v2 v2.8.2
-	github.com/blues/fyne_ts_widgets v0.0.0
+	github.com/blues-alex/fyne_ts_widgets v0.0.0
 )
 
 require (
@@ -46,4 +46,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/blues/fyne_ts_widgets => ../..
+replace github.com/blues-alex/fyne_ts_widgets => ../..

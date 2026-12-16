@@ -10,8 +10,8 @@ import (
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
-	"github.com/blues/fyne_ts_widgets/entry"
-	"github.com/blues/fyne_ts_widgets/table"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
+	"github.com/blues-alex/fyne_ts_widgets/table"
 )
 
 func must(t *testing.T, err error) {

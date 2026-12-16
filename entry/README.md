@@ -1,6 +1,6 @@
 # entry — ввод текста, чисел и IPv4 в Fyne
 
-Пакет `github.com/blues/fyne_ts_widgets/entry` расширяет `widget.Entry`.
+Пакет `github.com/blues-alex/fyne_ts_widgets/entry` расширяет `widget.Entry`.
 IPv4 состоит из четырёх полей, но для таблицы это одна ячейка. Все поля можно
 использовать отдельно или объединить для навигации.
 

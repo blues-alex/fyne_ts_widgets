@@ -1,4 +1,4 @@
-module github.com/blues/fyne_ts_widgets
+module github.com/blues-alex/fyne_ts_widgets
 
 go 1.25.0
 

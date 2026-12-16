@@ -10,8 +10,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
-	"github.com/blues/fyne_ts_widgets/entry"
-	"github.com/blues/fyne_ts_widgets/table"
+	"github.com/blues-alex/fyne_ts_widgets/entry"
+	"github.com/blues-alex/fyne_ts_widgets/table"
 )
 
 func near(t *testing.T, what string, got, want float32) {

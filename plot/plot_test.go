@@ -20,7 +20,7 @@ import (
 	"fyne.io/fyne/v2/data/binding"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
-	"github.com/blues/fyne_ts_widgets/plot"
+	"github.com/blues-alex/fyne_ts_widgets/plot"
 )
 
 func TestHex(t *testing.T) {
