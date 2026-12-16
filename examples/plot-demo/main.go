@@ -5,7 +5,6 @@ import (
 	"image/color"
 	"math"
 	"strconv"
-	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -16,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/blues/fyne_ts_widgets/entry"
 	"github.com/blues/fyne_ts_widgets/plot"
 )
 
@@ -40,7 +40,7 @@ func main() {
 	colors := defaults
 	var swatches [5]*canvas.Circle
 	var data [3][10]binding.Float
-	var entries [3][10]*widget.Entry
+	var fields []entry.Field
 	var columns [10]*widget.Button
 	var series [3]plot.Series
 	selected := 9
@@ -111,39 +111,40 @@ func main() {
 	}
 	selectColumn(selected)
 	resetting := false
-	for i := range entries {
+	for i := range data {
 		grid.Add(widget.NewLabel(names[i]))
-		for j := range entries[i] {
-			e := widget.NewEntry()
-			e.SetText(number(initial[i][j]))
-			e.OnChanged = func(s string) {
-				v, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(s), ",", "."), 64)
-				if err != nil || math.IsInf(v, 0) || math.IsNaN(v) {
-					v = math.NaN()
-				}
-				_ = data[i][j].Set(v)
+		for j := range data[i] {
+			e := entry.NewFloat(data[i][j])
+			e.OnChanged = func(string) {
 				if !resetting {
 					selectColumn(j)
 				}
 			}
-			entries[i][j] = e
+			fields = append(fields, e)
 			grid.Add(e)
 		}
 	}
+	nav, err := entry.NewGrid(len(data), len(columns), fields...)
+	if err != nil {
+		panic(err)
+	}
+	nav.SetTabOrder(entry.ByColumn)
+	nav.OnFocusChanged = func(_, col int) { selectColumn(col) }
 	toolbar.Add(layout.NewSpacer())
 	toolbar.Add(widget.NewButtonWithIcon("Сбросить", theme.ViewRefreshIcon(), func() {
 		resetting = true
-		for i, row := range entries {
-			for j, e := range row {
-				e.SetText(number(initial[i][j]))
+		defer func() { resetting = false }()
+		for j := range columns {
+			if err := nav.SetColumn(j, initial[0][j], initial[1][j], initial[2][j]); err != nil {
+				dialog.ShowError(err, w)
+				return
 			}
 		}
-		resetting = false
 		colors = defaults
 		applyColors()
 		selectColumn(9)
 	}))
-	footer := container.NewVBox(container.NewHBox(widget.NewLabel("Измените ячейку или выберите номер замера"), layout.NewSpacer(), caption), grid)
+	footer := container.NewVBox(container.NewHBox(widget.NewLabel("Tab — вниз по столбцу · Shift+Tab — назад · Esc — отменить черновик"), layout.NewSpacer(), caption), grid)
 	w.SetContent(container.NewPadded(container.NewBorder(container.NewVBox(toolbar, widget.NewSeparator()), footer, nil, nil, p)))
 	w.Resize(fyne.NewSize(1060, 690))
 	w.CenterOnScreen()
