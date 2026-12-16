@@ -91,6 +91,27 @@ func TestEntryAndExport(t *testing.T) {
 	}
 }
 
+func TestExtremeFinitePlotRanges(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		lo, hi float64
+	}{
+		{"huge", -math.MaxFloat64, math.MaxFloat64},
+		{"subnormal", 0, math.SmallestNonzeroFloat64},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := plot.New(plot.Series{X: values(tc.lo, tc.hi), Y: values(tc.lo, tc.hi), Color: red})
+			p.ShowLegend(false)
+			for _, axis := range []plot.Axis{{}, {Limits: &plot.Range{Min: tc.lo, Max: tc.hi}}} {
+				p.SetAxes(axis, axis)
+				if box := extent(export(t, p, 400, 250), red); box.Dx() < 200 || box.Dy() < 100 {
+					t.Fatalf("finite points not spread across plot: %v (limits %v)", box, axis.Limits)
+				}
+			}
+		})
+	}
+}
+
 type brokenWriter struct{}
 
 func (brokenWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
@@ -309,6 +330,14 @@ func TestLiveUpdates(t *testing.T) {
 		advance()
 		if target.frames.Load() != 2 {
 			t.Fatal("list append missed")
+		}
+		_ = list.SetValue(0, 5)
+		r.Destroy()
+		advance()
+		_ = list.SetValue(0, 6)
+		advance()
+		if target.frames.Load() != 2 {
+			t.Fatal("destroyed renderer refreshed after a pending or new update")
 		}
 	})
 }

@@ -40,7 +40,13 @@ func (r *Range) include(v float64) {
 	r.Min, r.Max = min(r.Min, v), max(r.Max, v)
 }
 
-func (r Range) fraction(v float64) float64 { return (v - r.Min) / (r.Max - r.Min) }
+func (r Range) fraction(v float64) float64 {
+	span := r.Max - r.Min
+	if math.IsInf(span, 1) {
+		return (v/2 - r.Min/2) / (r.Max/2 - r.Min/2)
+	}
+	return (v - r.Min) / span
+}
 
 func (a Axis) limits(r Range) (Range, error) {
 	if a.Limits != nil {
@@ -53,11 +59,11 @@ func (a Axis) limits(r Range) (Range, error) {
 	if r.Min > r.Max {
 		return Range{0, 1}, nil
 	}
-	pad := (r.Max - r.Min) * .05
-	if pad == 0 {
+	pad := (r.Max/2 - r.Min/2) * .1
+	if r.Min == r.Max {
 		pad = max(1, math.Abs(r.Min)*1e-15)
 	}
-	return Range{r.Min - pad, r.Max + pad}, nil
+	return Range{max(-math.MaxFloat64, r.Min-pad), min(math.MaxFloat64, r.Max+pad)}, nil
 }
 
 // The slice returned by FloatList.Get belongs to Fyne. The UI goroutine
@@ -150,9 +156,25 @@ type tick struct {
 }
 
 func ticks(a Axis, r Range, n int) []tick {
+	n = max(2, n)
 	span := r.Max - r.Min
-	step := span / float64(max(2, n))
+	step := span / float64(n)
 	power := math.Pow(10, math.Floor(math.Log10(step)))
+	if !finite(span) || power == 0 {
+		// Even spacing still works when the span overflows or a nice step
+		// underflows. Omit positions that round to the same float.
+		var ts []tick
+		var previous float64
+		for i := 0; i <= n; i++ {
+			f := float64(i) / float64(n)
+			v := r.Min*(1-f) + r.Max*f
+			if i == 0 || v > previous {
+				ts = append(ts, a.tick(r, v))
+				previous = v
+			}
+		}
+		return ts
+	}
 	for _, m := range []float64{1, 2, 5, 10} {
 		if m*power >= step {
 			step = m * power
@@ -169,15 +191,19 @@ func ticks(a Axis, r Range, n int) []tick {
 		if !finite(v) || v > r.Max {
 			break
 		}
-		x := v
-		if a.Log {
-			x = math.Pow(10, v)
-		}
-		text := strconv.FormatFloat(x, 'g', 6, 64)
-		if a.Format != nil {
-			text = a.Format(x)
-		}
-		ts = append(ts, tick{r.fraction(v), text})
+		ts = append(ts, a.tick(r, v))
 	}
 	return ts
+}
+
+func (a Axis) tick(r Range, v float64) tick {
+	x := v
+	if a.Log {
+		x = math.Pow(10, v)
+	}
+	text := strconv.FormatFloat(x, 'g', 6, 64)
+	if a.Format != nil {
+		text = a.Format(x)
+	}
+	return tick{r.fraction(v), text}
 }
