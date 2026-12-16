@@ -12,39 +12,46 @@ import (
 type Mode uint8
 
 const (
-	Lines Mode = 1 << iota
-	Points
-	Bars
+	Lines  Mode = 1 << iota // Connect samples in source order, marking isolated points.
+	Points                  // Draw circular markers.
+	Bars                    // Group bars sharing the same X side by side.
 )
 
-// Series describes one trace. Sizes use logical Fyne units.
+// Series describes one trace. Combine modes with |. Sizes use logical Fyne units.
+// Explicit X and Y are paired up to the shorter length. Non-finite coordinates
+// and nonpositive values on log axes create gaps and do not affect autoscaling.
 type Series struct {
-	Name                          string
-	X, Y                          Source
-	Mode                          Mode
-	PointSize, LineWidth, BarFill float32
-	Color                         color.Color
-	Outline                       Outline
-	NameColors                    []color.Color
+	Name       string // Empty names are omitted from the legend.
+	X          Source // Optional; defaults to 0, 1, 2, ...
+	Y          Source // Required.
+	Mode       Mode
+	PointSize  float32       // Diameter; default 6.
+	LineWidth  float32       // Stroke width; default 2.
+	BarFill    float32       // Fraction of the available slot in (0, 1]; default 0.8.
+	Color      color.Color   // Nil selects a color by series index.
+	Outline    Outline       // Applies to the trace and its legend sample.
+	NameColors []color.Color // Per rune in Name; missing or nil entries use LegendText.
 }
 
 // Style overrides theme defaults for the plot and legend.
 type Style struct {
 	Background, Grid             color.Color
 	LegendBackground, LegendText color.Color
-	LegendOutline                Outline
+	LegendOutline                Outline // Applies to legend text only.
 }
 
+// Outline adds a contrasting edge without replacing the foreground color.
 type Outline struct {
 	Mode  Contrast
-	Color color.Color
-	Width float32
+	Color color.Color // Nil selects black or white against the background.
+	Width float32     // Logical units; default 1.
 }
 
+// Contrast controls when an outline is drawn.
 type Contrast uint8
 
 const (
-	Auto Contrast = iota
+	Auto Contrast = iota // Below 3:1 contrast for graphics or 4.5:1 for text.
 	Always
 	Off
 )
@@ -55,12 +62,13 @@ type Source interface {
 	Get() ([]float64, error)
 }
 
+// Range defines finite axis limits in data units. Min must be less than Max.
 type Range struct{ Min, Max float64 }
 
 // Axis uses automatic limits when Limits is nil. Format receives unscaled values.
 type Axis struct {
 	Label  string
-	Log    bool
+	Log    bool // Base 10; requires positive limits.
 	Limits *Range
 	Format func(float64) string
 }
@@ -111,16 +119,19 @@ func (p *Plot) SetSeries(series ...Series) {
 	}
 }
 
+// SetAxes replaces both axis configurations. Use Axis{} to restore linear autoscaling.
 func (p *Plot) SetAxes(x, y Axis) {
 	p.x, p.y = x, y
 	p.redraw()
 }
 
+// SetStyle replaces all plot and legend overrides. Style{} restores the defaults.
 func (p *Plot) SetStyle(style Style) {
 	p.style = style
 	p.redraw()
 }
 
+// ShowLegend controls legend visibility on screen and in PNG exports.
 func (p *Plot) ShowLegend(show bool) {
 	p.legend = show
 	p.redraw()

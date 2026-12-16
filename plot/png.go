@@ -9,6 +9,7 @@ import (
 )
 
 // SavePNG renders a fresh frame before opening the destination file.
+// It creates or truncates path. Size limits are the same as for [Plot.WritePNG].
 func (p *Plot) SavePNG(path string, width, height int) error {
 	im, err := p.pngFrame(width, height)
 	if err != nil {
@@ -23,6 +24,8 @@ func (p *Plot) SavePNG(path string, width, height int) error {
 }
 
 // WritePNG encodes the current data at the requested pixel size. The caller owns w.
+// Both dimensions must be positive, with at most 2^26 pixels in total.
+// Export is synchronous and does not resize the widget or require a visible window.
 func (p *Plot) WritePNG(w io.Writer, width, height int) error {
 	if w == nil {
 		return errors.New("plot: nil PNG writer")

@@ -102,6 +102,7 @@ type renderer struct {
 	pending, destroyed atomic.Bool
 }
 
+// CreateRenderer implements fyne.Widget. Fyne manages the renderer's lifetime.
 func (p *Plot) CreateRenderer() fyne.WidgetRenderer {
 	r := &renderer{p: p}
 	r.raster = canvas.NewRaster(func(w, h int) image.Image {
