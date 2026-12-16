@@ -92,6 +92,7 @@ func main() {
 	rate := flag.Int("rate", 100, "target binding writes per second across five producers (5–100)")
 	duration := flag.Duration("duration", 30*time.Minute, "run duration")
 	cycle := flag.Duration("cycle", time.Minute, "interval between window recreations")
+	reuseWindow := flag.Bool("reuse-window", false, "hide and show the same window instead of recreating it")
 	heapProfile := flag.String("heap-profile", "", "write a heap profile after the run")
 	flag.Parse()
 	if *rows < 2 || *cols < 2 || *plots < 1 || *plots > 3 || *rate < 5 || *rate > 100 || *duration <= 0 || *cycle <= 0 {
@@ -111,7 +112,7 @@ func main() {
 	v := open(a, data, *plots)
 	a.Lifecycle().SetOnStarted(func() {
 		go func() {
-			run(a, data, v, *rate, *duration, *cycle)
+			run(a, data, v, *rate, *duration, *cycle, *reuseWindow)
 		}()
 	})
 	a.Run()
@@ -124,7 +125,7 @@ func main() {
 	}
 }
 
-func run(a fyne.App, data [][]binding.Float, v *view, rate int, duration, cycle time.Duration) {
+func run(a fyne.App, data [][]binding.Float, v *view, rate int, duration, cycle time.Duration, reuseWindow bool) {
 	rows, cols := len(data), len(data[0])
 	plots := len(v.charts)
 	var writes atomic.Uint64
@@ -162,7 +163,7 @@ func run(a fyne.App, data [][]binding.Float, v *view, rate int, duration, cycle 
 		log.Printf("%s elapsed=%s writes=%d edits=%d windows_recreated=%d heap_bytes=%d goroutines=%d", event,
 			time.Since(started).Round(time.Millisecond), writes.Load(), edits, recreated, m.HeapAlloc, runtime.NumGoroutine())
 	}
-	report(fmt.Sprintf("start %dx%d plots=%d rate=%d", rows, cols, plots, rate), 0, 0)
+	report(fmt.Sprintf("start %dx%d plots=%d rate=%d reuse_window=%t", rows, cols, plots, rate, reuseWindow), 0, 0)
 	n, recreated := 0, 0
 	for {
 		select {
@@ -192,10 +193,14 @@ func run(a fyne.App, data [][]binding.Float, v *view, rate int, duration, cycle 
 				v.window.Hide()
 				v.window.Show()
 				check(v.charts[0].WritePNG(io.Discard, 320, 200))
-				v.close()
-				v = open(a, data, plots)
+				if !reuseWindow {
+					v.close()
+					v = open(a, data, plots)
+				}
 			})
-			recreated++
+			if !reuseWindow {
+				recreated++
+			}
 			report("sample", n, recreated)
 		case <-deadline.C:
 			close(stop)
