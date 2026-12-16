@@ -69,7 +69,9 @@ func (v *storedValue) unbind() {
 }
 
 func (v *storedValue) save(s string) error {
-	if s == v.saved {
+	// A queued notification can leave saved behind the current binding value.
+	// Let the binding itself decide whether a write is redundant.
+	if v.data == nil && s == v.saved {
 		return nil
 	}
 	v.writing = true
