@@ -76,11 +76,12 @@ type Axis struct {
 // Plot draws bound series on shared axes. Configure it on the Fyne UI thread.
 type Plot struct {
 	widget.BaseWidget
-	series   []Series
-	x, y     Axis
-	style    Style
-	legend   bool
-	renderer *renderer
+	series             []Series
+	x, y               Axis
+	style              Style
+	backgroundOverride color.Color
+	legend             bool
+	renderer           *renderer
 }
 
 // New creates a plot with automatic axes and a visible legend.
@@ -128,6 +129,13 @@ func (p *Plot) SetAxes(x, y Axis) {
 // SetStyle replaces all plot and legend overrides. Style{} restores the defaults.
 func (p *Plot) SetStyle(style Style) {
 	p.style = style
+	p.redraw()
+}
+
+// SetBackgroundOverride temporarily replaces the plot background without
+// changing its style. Pass nil to return to the current style.
+func (p *Plot) SetBackgroundOverride(c color.Color) {
+	p.backgroundOverride = c
 	p.redraw()
 }
 

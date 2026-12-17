@@ -16,6 +16,7 @@ func (e *Entry) FocusGained() {
 	e.Entry.FocusGained()
 	e.selectAll()
 	if e.grid != nil {
+		e.grid.currentPart = e.part
 		e.grid.selectCell(e.index)
 		e.grid.notifyFocus()
 	}

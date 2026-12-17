@@ -98,6 +98,10 @@ p.SetStyle(plot.Style{
 используйте `plot.ParseHex`, который возвращает цвет и ошибку.
 
 По умолчанию фон, сетка и текст зависят от темы Fyne, цвета рядов — от их порядка.
+`p.SetBackgroundOverride(c)` временно заменяет фон на экране и в PNG, а
+`p.SetBackgroundOverride(nil)` возвращает фон текущего стиля. Этим пользуются
+[вкладки](../tabs/README.md) в режиме `SetPlotBackgroundFromTab(true)`.
+
 Легенда показывает образец и `Series.Name`. `NameColors` задаёт цвета по индексам
 `[]rune(Name)`; для `nil` и пропущенных символов действует `LegendText`.
 Чтобы изменить подпись, передайте обновлённые ряды в `SetSeries`. `p.ShowLegend(false)` скрывает легенду.

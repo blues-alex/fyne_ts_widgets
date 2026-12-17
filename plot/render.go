@@ -24,7 +24,7 @@ type area struct{ left, top, width, height float64 }
 
 func (p *Plot) render(w, h int, scale float64) (image.Image, error) {
 	base := theme.ColorForWidget(theme.ColorNameBackground, p)
-	bg := fallback(p.style.Background, base)
+	bg := fallback(p.backgroundOverride, fallback(p.style.Background, base))
 	d := painter{Context: gg.NewContext(w, h), w: float64(w), h: float64(h), scale: scale,
 		bg: over(bg, base), fg: theme.ColorForWidget(theme.ColorNameForeground, p),
 		grid: fallback(p.style.Grid, theme.ColorForWidget(theme.ColorNameSeparator, p))}

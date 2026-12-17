@@ -232,6 +232,37 @@ func TestDetachedNotificationsAndUnbind(t *testing.T) {
 	checkValue(t, b, 2)
 }
 
+func TestSharedEmptyAndDisabledPages(t *testing.T) {
+	initial := &observedFloat{Float: row(t, 10)[0]}
+	active := &observedFloat{Float: row(t, 20)[0]}
+	e := entry.NewFloat(initial)
+	g, err := entry.NewGrid(1, 1, e)
+	must(t, err)
+	chart := plot.New(plot.Series{Y: plot.Cells(initial)})
+	p, c := shared(t, g, chart)
+	if len(initial.listeners) != 0 {
+		t.Fatal("empty strip still subscribed to original data")
+	}
+	checkPlot(t, chart, plot.Style{})
+	a := &tabs.TabItem{Text: "A", Data: tabs.FloatRows([]binding.Float{active})}
+	must(t, p.Append(a))
+	e.TypedRune('-')
+	must(t, p.DisableItem(a))
+	selected(t, p, -1, nil)
+	if c.Focused() == e || len(active.listeners) != 0 {
+		t.Fatal("hidden page retained focus or subscriptions")
+	}
+	must(t, p.EnableItem(a))
+	if c.Focused() != e || e.Text != "-" {
+		t.Fatal("draft lost while disabled")
+	}
+	must(t, p.Remove(a))
+	must(t, p.Append(a))
+	if e.Text != "20" || e.SelectedText() != "20" {
+		t.Fatal("removed page retained editing state")
+	}
+}
+
 func TestSelectionFailurePreservesActiveDataAndDraft(t *testing.T) {
 	a := row(t, 1, 2)
 	bad := &observedFloat{Float: binding.NewFloat()}

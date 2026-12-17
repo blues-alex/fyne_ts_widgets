@@ -30,6 +30,7 @@ type Grid struct {
 	rows, cols     int
 	fields         []cell
 	current        int
+	currentPart    int
 	order          TabOrder
 	focusListeners map[*func()]struct{}
 }

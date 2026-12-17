@@ -1,6 +1,7 @@
 package entry
 
 import (
+	"fmt"
 	"math"
 	"strconv"
 
@@ -27,37 +28,48 @@ type storedValue struct {
 	writing  bool
 }
 
+func readBinding(data binding.DataItem) (string, error) {
+	switch d := data.(type) {
+	case binding.String:
+		return d.Get()
+	case binding.Int:
+		n, err := d.Get()
+		return strconv.Itoa(n), err
+	case binding.Float:
+		f, err := d.Get()
+		return floatText(f), err
+	}
+	return "", fmt.Errorf("entry: unsupported binding %T", data)
+}
+
 func (v *storedValue) bind(data binding.DataItem, display func(string)) {
 	if data == nil {
 		return
 	}
+	if s, err := readBinding(data); err == nil {
+		v.saved = s
+		display(s)
+	}
+	v.subscribe(data, display)
+}
+
+func (v *storedValue) subscribe(data binding.DataItem, display func(string)) {
 	v.data = data
-	update := func() {
-		if v.writing || v.data == nil {
+	// A notification queued before RemoveListener may arrive after a swap,
+	// even after selecting the original source again.
+	var listener binding.DataListener
+	listener = binding.NewDataListener(func() {
+		if v.writing || v.listener != listener {
 			return
 		}
-		var s string
-		var err error
-		switch d := data.(type) {
-		case binding.String:
-			s, err = d.Get()
-		case binding.Int:
-			var n int
-			n, err = d.Get()
-			s = strconv.Itoa(n)
-		case binding.Float:
-			var f float64
-			f, err = d.Get()
-			s = floatText(f)
-		}
+		s, err := readBinding(data)
 		if err == nil && v.saved != s {
 			v.saved = s
 			display(s)
 		}
-	}
-	update()
-	v.listener = binding.NewDataListener(update)
-	data.AddListener(v.listener)
+	})
+	v.listener = listener
+	data.AddListener(listener)
 }
 
 func (v *storedValue) unbind() {

@@ -144,6 +144,25 @@ if err := grid.SetColumn(1, 11.9, 0.76, nil, nil, nil); err != nil {
   Ошибка записи внешней привязки возвращается с адресом ячейки;
   уже выполненные записи не откатываются.
 
+### Смена набора привязок
+
+В [tabs.NewShared](../tabs/README.md) переключение и восстановление фокуса
+выполняются автоматически. Для самостоятельного управления сеткой:
+
+```go
+func (g *Grid) CheckBindings(data [][]binding.DataItem) error
+func (g *Grid) SwitchBindings(data [][]binding.DataItem, state GridState) (GridState, error)
+func (g *Grid) RestoreFocus(state GridState) bool
+func (g *Grid) Refocus()
+func (g *Grid) Unbind()
+```
+
+`CheckBindings` проверяет размеры и типы. `old, err := grid.SwitchBindings(data, state)`
+сначала читает всю матрицу, затем меняет подписки и возвращает состояние прежнего
+набора. При первом открытии `state` равен `entry.GridState{}`. После показа
+вызовите `grid.RestoreFocus(state)` для восстановления ячейки и выделения.
+`Refocus()` возвращает фокус после щелчка вне сетки. `Unbind()` отключает подписки.
+
 ### Навигация
 
 ```go

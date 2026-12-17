@@ -18,6 +18,7 @@ import (
 	"github.com/blues-alex/fyne_ts_widgets/entry"
 	"github.com/blues-alex/fyne_ts_widgets/plot"
 	"github.com/blues-alex/fyne_ts_widgets/table"
+	"github.com/blues-alex/fyne_ts_widgets/tabs"
 )
 
 var initial = [3][10]float64{
@@ -37,65 +38,85 @@ func main() {
 	x := binding.NewFloatList()
 	_ = x.Set([]float64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
 	names := [...]string{"Канал A", "Канал B", "Канал C", "Сетка", "Фон"}
-	defaults := [...]color.Color{plot.Hex("#59CFFF"), plot.Hex("#FFB45B"), plot.Hex("#64E3AA"), plot.Hex("#35435A"), plot.Hex("#101827")}
+	defaults := [3][5]color.Color{
+		{plot.Hex("#59CFFF"), plot.Hex("#FFB45B"), plot.Hex("#64E3AA"), plot.Hex("#35435A"), plot.Hex("#101827")},
+		{plot.Hex("#72EEA6"), plot.Hex("#F69DB0"), plot.Hex("#9BBFFF"), plot.Hex("#35435A"), plot.Hex("#101827")},
+		{plot.Hex("#E8A4FF"), plot.Hex("#79DBFF"), plot.Hex("#FFE46B"), plot.Hex("#35435A"), plot.Hex("#101827")},
+	}
 	colors := defaults
 	var swatches [5]*canvas.Circle
-	var data [3][10]binding.Float
-	var fields []entry.Field
-	var series [3]plot.Series
-	selected := len(data[0]) - 1
-	for i := range data {
-		for j := range data[i] {
-			data[i][j] = binding.NewFloat()
-			_ = data[i][j].Set(initial[i][j])
+	var pages *tabs.Tabs
+	var items []*tabs.TabItem
+	fills := []color.Color{tabs.Hex("#245889"), tabs.Hex("#226343"), tabs.Hex("#683875")}
+	for k, fill := range fills {
+		var rows [3][]binding.Float
+		for i := range rows {
+			for _, v := range initial[(i+k)%len(initial)] {
+				b := binding.NewFloat()
+				_ = b.Set(v)
+				rows[i] = append(rows[i], b)
+			}
 		}
-		series[i] = plot.Series{X: x, Y: plot.Cells(data[i][:]...), Mode: plot.Lines | plot.Points, LineWidth: 2.5, PointSize: 8}
+		d := tabs.FloatRows(rows[:]...)
+		for i := range d.Series {
+			s := &d.Series[i]
+			s.X, s.Mode, s.LineWidth, s.PointSize = x, plot.Lines|plot.Points, 2.5, 8
+			s.Color = colors[k][i]
+		}
+		items = append(items, &tabs.TabItem{Text: fmt.Sprintf("Набор %d", k+1), Color: fill, Data: d})
 	}
+	var fields []entry.Field
+	selected := len(initial[0]) - 1
 
 	updateLegend := func() {
-		for i := range series {
-			v, _ := data[i][selected].Get()
+		if pages == nil {
+			return
+		}
+		d := pages.Selected().Data
+		palette := colors[pages.SelectedIndex()]
+		for i := range d.Series {
+			v, _ := d.Cells[i][selected].(binding.Float).Get()
 			text := number(v) + " В"
 			if math.IsNaN(v) {
 				text = "—"
 			}
-			series[i].Name = names[i] + ": " + text
-			series[i].Color = colors[i]
-			series[i].NameColors = []color.Color{nil, nil, nil, nil, nil, nil, colors[i]}
+			d.Series[i].Name = names[i] + ": " + text
+			d.Series[i].Color = palette[i]
+			d.Series[i].NameColors = []color.Color{nil, nil, nil, nil, nil, nil, palette[i]}
 		}
-		p.SetSeries(series[:]...)
+		p.SetSeries(d.Series...)
 	}
 	applyColors := func() {
+		palette := colors[pages.SelectedIndex()]
 		for i, dot := range swatches {
-			dot.FillColor = colors[i]
+			dot.FillColor = palette[i]
 			dot.Refresh()
 		}
-		p.SetStyle(plot.Style{Background: colors[4], Grid: colors[3]})
+		p.SetStyle(plot.Style{Background: palette[4], Grid: palette[3]})
 		updateLegend()
 	}
 	toolbar := container.NewHBox()
 	for i, name := range names {
-		dot := canvas.NewCircle(colors[i])
+		dot := canvas.NewCircle(colors[0][i])
 		dot.StrokeColor, dot.StrokeWidth = plot.Hex("#FFFFFF80"), 1
 		swatches[i] = dot
 		button := widget.NewButton(name, func() {
+			k := pages.SelectedIndex()
 			picker := dialog.NewColorPicker("Цвет: "+name, "", func(c color.Color) {
-				colors[i] = c
+				colors[k][i] = c
 				applyColors()
 			}, w)
 			picker.Advanced = true
 			picker.Show()
-			picker.SetColor(colors[i])
+			picker.SetColor(colors[k][i])
 		})
 		toolbar.Add(container.NewCenter(container.NewGridWrap(fyne.NewSize(16, 16), dot)))
 		toolbar.Add(button)
 	}
-	applyColors()
-
 	resetting := false
-	for i := range data {
-		for j := range data[i] {
-			e := entry.NewFloat(data[i][j])
+	for i := range initial {
+		for j := range initial[i] {
+			e := entry.NewFloat()
 			e.OnChanged = func(string) {
 				if !resetting && j == selected {
 					updateLegend()
@@ -104,7 +125,7 @@ func main() {
 			fields = append(fields, e)
 		}
 	}
-	grid, err := entry.NewGrid(len(data), len(data[0]), fields...)
+	grid, err := entry.NewGrid(len(initial), len(initial[0]), fields...)
 	if err != nil {
 		panic(err)
 	}
@@ -156,19 +177,53 @@ func main() {
 	toolbar.Add(widget.NewButtonWithIcon("Сбросить", theme.ViewRefreshIcon(), func() {
 		resetting = true
 		defer func() { resetting = false }()
+		k := pages.SelectedIndex()
 		for j := range columns {
-			if err := grid.SetColumn(j, initial[0][j], initial[1][j], initial[2][j]); err != nil {
+			if err := grid.SetColumn(j, initial[k][j], initial[(k+1)%3][j], initial[(k+2)%3][j]); err != nil {
 				dialog.ShowError(err, w)
 				return
 			}
 		}
-		colors = defaults
+		colors[k] = defaults[k]
 		applyColors()
 		mode.SetSelectedIndex(0)
 	}))
 	footer := container.NewVBox(container.NewHBox(widget.NewLabel("Tab — вниз по столбцу · Shift+Tab — назад · Esc — отменить черновик"), layout.NewSpacer(), caption), view)
-	w.SetContent(container.NewPadded(container.NewBorder(container.NewVBox(toolbar, widget.NewSeparator()), footer, nil, nil, p)))
-	w.Resize(fyne.NewSize(1060, 690))
+	location := &widget.Select{Options: []string{"Сверху", "Слева", "Снизу", "Справа"}, Selected: "Сверху", PlaceHolder: "Сверху"}
+	location.ExtendBaseWidget(location)
+	locations := [...]container.TabLocation{container.TabLocationTop, container.TabLocationLeading, container.TabLocationBottom, container.TabLocationTrailing}
+	location.OnChanged = func(string) { pages.SetTabLocation(locations[location.SelectedIndex()]) }
+	background := widget.NewCheck("Фон графика в цвет вкладки", func(on bool) { pages.SetPlotBackgroundFromTab(on) })
+	step := func(delta int) {
+		if err := pages.SelectIndex(pages.SelectedIndex() + delta); err != nil {
+			dialog.ShowError(err, w)
+		}
+	}
+	prev := widget.NewButtonWithIcon("Назад", theme.NavigateBackIcon(), func() { step(-1) })
+	next := widget.NewButtonWithIcon("Далее", theme.NavigateNextIcon(), func() { step(1) })
+	controls := container.NewHBox(widget.NewLabel("Вкладки"), location, background, layout.NewSpacer(), prev, next)
+	content := container.NewPadded(container.NewBorder(container.NewVBox(controls, toolbar), footer, nil, nil, p))
+	pages, err = tabs.NewShared(content, grid, p, items...)
+	if err != nil {
+		panic(err)
+	}
+	pages.OnError = func(err error) { dialog.ShowError(err, w) }
+	pages.OnSelected = func(*tabs.TabItem) {
+		prev.Enable()
+		next.Enable()
+		if pages.SelectedIndex() == 0 {
+			prev.Disable()
+		}
+		if pages.SelectedIndex() == len(pages.Items)-1 {
+			next.Disable()
+		}
+		applyColors()
+	}
+	pages.OnSelected(pages.Selected())
+	w.SetOnClosed(pages.Unbind)
+	w.SetPadded(false)
+	w.SetContent(pages)
+	w.Resize(fyne.NewSize(1060, 760))
 	w.CenterOnScreen()
 	w.ShowAndRun()
 }

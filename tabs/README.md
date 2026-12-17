@@ -1,6 +1,7 @@
 # tabs — цветные вкладки Fyne
 
-Спецификация API 0.3. Пакет `github.com/blues-alex/fyne_ts_widgets/tabs`.
+Пакет `github.com/blues-alex/fyne_ts_widgets/tabs`.
+[Интерактивный пример](../examples/plot-demo/main.go) переключает три набора данных.
 
 У каждой вкладки свой цвет. Он виден на её заголовке всегда, а на фоне рабочей
 области — пока вкладка выбрана.
