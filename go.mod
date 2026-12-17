@@ -4,7 +4,7 @@ go 1.25.1
 
 require (
 	fyne.io/fyne/v2 v2.8.2
-	github.com/blues-alex/go-spline v0.0.0-20261217010143-f2b5843b361d
+	github.com/blues-alex/go-spline v1.0.0
 	github.com/fogleman/gg v1.3.0
 	golang.org/x/image v0.24.0
 )
