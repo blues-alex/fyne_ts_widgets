@@ -173,6 +173,7 @@ func main() {
 	}
 	mode.SetSelectedIndex(0)
 	view.SetCorner(mode)
+	curves := newInterpolation(names[:grid.Rows()], updateLegend)
 	toolbar.Add(layout.NewSpacer())
 	toolbar.Add(widget.NewButtonWithIcon("Сбросить", theme.ViewRefreshIcon(), func() {
 		resetting = true
@@ -185,6 +186,12 @@ func main() {
 			}
 		}
 		colors[k] = defaults[k]
+		series := pages.Selected().Data.Series
+		for i := range series {
+			series[i].Mode = plot.Lines | plot.Points
+			series[i].SplineOptions = nil
+		}
+		curves.show(series)
 		applyColors()
 		mode.SetSelectedIndex(0)
 	}))
@@ -202,13 +209,14 @@ func main() {
 	prev := widget.NewButtonWithIcon("Назад", theme.NavigateBackIcon(), func() { step(-1) })
 	next := widget.NewButtonWithIcon("Далее", theme.NavigateNextIcon(), func() { step(1) })
 	controls := container.NewHBox(widget.NewLabel("Вкладки"), location, background, layout.NewSpacer(), prev, next)
-	content := container.NewPadded(container.NewBorder(container.NewVBox(controls, toolbar), footer, nil, nil, p))
+	content := container.NewPadded(container.NewBorder(container.NewVBox(controls, toolbar, curves.toolbar()), footer, nil, nil, p))
 	pages, err = tabs.NewShared(content, grid, p, items...)
 	if err != nil {
 		panic(err)
 	}
 	pages.OnError = func(err error) { dialog.ShowError(err, w) }
-	pages.OnSelected = func(*tabs.TabItem) {
+	pages.OnSelected = func(item *tabs.TabItem) {
+		curves.show(item.Data.Series)
 		prev.Enable()
 		next.Enable()
 		if pages.SelectedIndex() == 0 {
