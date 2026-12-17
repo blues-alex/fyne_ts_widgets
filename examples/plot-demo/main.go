@@ -21,10 +21,22 @@ import (
 	"github.com/blues-alex/fyne_ts_widgets/tabs"
 )
 
-var initial = [3][10]float64{
-	{4.1, 5.6, 5.2, 7.8, 6.6, 7.1, 8.9, 8.1, 9.2, 8.4},
-	{7.3, 6.8, 7.5, 5.9, 4.3, 5.6, 4.7, 6.2, 5.4, 6.9},
-	{2.1, 3.3, 2.8, 3.9, 5.1, 3.7, 2.2, 3.8, 3.2, 4.5},
+var initial = [...][3][10]float64{
+	{
+		{4.1, 5.6, 5.2, 7.8, 6.6, 7.1, 8.9, 8.1, 9.2, 8.4},
+		{7.3, 6.8, 7.5, 5.9, 4.3, 5.6, 4.7, 6.2, 5.4, 6.9},
+		{2.1, 3.3, 2.8, 3.9, 5.1, 3.7, 2.2, 3.8, 3.2, 4.5},
+	},
+	{
+		{1.2, 1.7, 3.1, 6.4, 9.5, 8.7, 5.3, 2.6, 1.5, 1.1},
+		{8.6, 8.2, 7.1, 4.8, 2.5, 1.9, 3.6, 6.1, 7.9, 8.5},
+		{3.4, 3.5, 3.6, 3.7, 4.2, 6.8, 7.6, 7.7, 7.8, 7.9},
+	},
+	{
+		{12.5, 11.3, 9.1, 5.8, 2.4, -0.6, -2.9, -4.1, -4.7, -5.2},
+		{-6.2, -5.8, -4.6, -2.3, 1.4, 5.7, 8.3, 9.6, 10.2, 10.5},
+		{0.0, 4.6, 6.2, 3.1, -1.8, -5.3, -4.4, 0.5, 5.2, 6.1},
+	},
 }
 
 func number(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
@@ -51,7 +63,7 @@ func main() {
 	for k, fill := range fills {
 		var rows [3][]binding.Float
 		for i := range rows {
-			for _, v := range initial[(i+k)%len(initial)] {
+			for _, v := range initial[k][i] {
 				b := binding.NewFloat()
 				_ = b.Set(v)
 				rows[i] = append(rows[i], b)
@@ -66,7 +78,7 @@ func main() {
 		items = append(items, &tabs.TabItem{Text: fmt.Sprintf("Набор %d", k+1), Color: fill, Data: d})
 	}
 	var fields []entry.Field
-	selected := len(initial[0]) - 1
+	selected := len(initial[0][0]) - 1
 
 	updateLegend := func() {
 		if pages == nil {
@@ -114,8 +126,8 @@ func main() {
 		toolbar.Add(button)
 	}
 	resetting := false
-	for i := range initial {
-		for j := range initial[i] {
+	for i := range initial[0] {
+		for j := range initial[0][i] {
 			e := entry.NewFloat()
 			e.OnChanged = func(string) {
 				if !resetting && j == selected {
@@ -125,7 +137,7 @@ func main() {
 			fields = append(fields, e)
 		}
 	}
-	grid, err := entry.NewGrid(len(initial), len(initial[0]), fields...)
+	grid, err := entry.NewGrid(len(initial[0]), len(initial[0][0]), fields...)
 	if err != nil {
 		panic(err)
 	}
@@ -179,8 +191,9 @@ func main() {
 		resetting = true
 		defer func() { resetting = false }()
 		k := pages.SelectedIndex()
+		data := &initial[k]
 		for j := range columns {
-			if err := grid.SetColumn(j, initial[k][j], initial[(k+1)%3][j], initial[(k+2)%3][j]); err != nil {
+			if err := grid.SetColumn(j, data[0][j], data[1][j], data[2][j]); err != nil {
 				dialog.ShowError(err, w)
 				return
 			}
