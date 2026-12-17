@@ -151,7 +151,7 @@ func (d painter) legend(p *Plot) float64 {
 			d.DrawRectangle(x+4*s, mid-5*s, 12*s, 10*s)
 			d.fill(series.Color, border, bw)
 		}
-		if series.Mode&Lines != 0 {
+		if series.Mode&connections != 0 {
 			d.DrawLine(x, mid, x+20*s, mid)
 			d.stroke(series.Color, float64(series.LineWidth)*s, border, bw)
 		}

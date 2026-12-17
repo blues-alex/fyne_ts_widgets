@@ -41,27 +41,22 @@ func (d painter) series(t trace, c chart, a area, logY bool) {
 	if t.Mode&Bars != 0 {
 		d.fill(t.Color, edge, bw)
 	}
-	if t.Mode&(Points|Lines) == 0 {
+	if t.Mode&(Points|connections) == 0 {
 		return
 	}
 	pts := t.points
-	if len(pts) > int(a.width)*4 {
+	if t.curves == nil && len(pts) > int(a.width)*4 {
 		pts = reduce(pts)
 	}
-	if t.Mode&Lines != 0 {
-		var end point
-		connected := false
+	if t.Mode&connections != 0 {
+		path := tracePath{painter: d}
 		for i := 1; i < len(pts); i++ {
-			u, v, ok := clip(pts[i-1], pts[i], d.w, d.h)
-			if !ok {
-				connected = false
-				continue
+			if t.curves != nil && t.curves[i-1].curved {
+				c := t.curves[i-1]
+				path.cubic(pts[i-1], ypos(c.a), ypos(c.b), pts[i], 0)
+			} else {
+				path.line(pts[i-1], pts[i])
 			}
-			if !connected || u != end {
-				d.MoveTo(u.x, u.y)
-			}
-			d.LineTo(v.x, v.y)
-			end, connected = v, true
 		}
 		d.stroke(t.Color, float64(t.LineWidth)*d.scale, edge, bw)
 	}
@@ -79,6 +74,46 @@ func (d painter) series(t trace, c chart, a area, logY bool) {
 	if markers {
 		d.fill(t.Color, edge, bw)
 	}
+}
+
+type tracePath struct {
+	painter
+	end       point
+	connected bool
+}
+
+func (p *tracePath) line(u, v point) {
+	u, v, ok := clip(u, v, p.w, p.h)
+	if !ok {
+		p.connected = false
+		return
+	}
+	if !p.connected || u != p.end {
+		p.MoveTo(u.x, u.y)
+	}
+	p.LineTo(v.x, v.y)
+	p.end, p.connected = v, true
+}
+
+// gg.CubicTo allocates by control polygon length, even outside the viewport.
+// Subdivide at the midpoint instead and discard invisible hulls before drawing.
+func (p *tracePath) cubic(u point, a, b float64, v point, depth int) {
+	if !u.valid() || !v.valid() || !finite(a) || !finite(b) || v.x < 0 || u.x > p.w ||
+		max(u.y, a, b, v.y) < 0 || min(u.y, a, b, v.y) > p.h {
+		p.connected = false
+		return
+	}
+	// The deviation from the chord is bounded by the handle deviations.
+	dy := (v.y - u.y) / 3
+	if depth >= 52 || max(math.Abs(a-u.y-dy), math.Abs(b-v.y+dy)) <= .2 {
+		p.line(u, v)
+		return
+	}
+	l, m, r := u.y/2+a/2, a/2+b/2, b/2+v.y/2
+	la, rb := l/2+m/2, m/2+r/2
+	mid := point{u.x/2 + v.x/2, la/2 + rb/2}
+	p.cubic(u, l, la, mid, depth+1)
+	p.cubic(mid, rb, r, v, depth+1)
 }
 
 // clip bounds coordinates before conversion to fixed point in the rasterizer.

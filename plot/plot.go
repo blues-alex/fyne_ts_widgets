@@ -12,25 +12,31 @@ import (
 type Mode uint8
 
 const (
-	Lines  Mode = 1 << iota // Connect samples in source order, marking isolated points.
-	Points                  // Draw circular markers.
-	Bars                    // Group bars sharing the same X side by side.
+	Lines   Mode = 1 << iota // Connect samples in source order, marking isolated points.
+	Points                   // Draw circular markers.
+	Bars                     // Group bars sharing the same X side by side.
+	Spline                   // Connect samples with a classical cubic spline.
+	Hermite                  // Connect samples with a cubic Hermite spline.
 )
 
-// Series describes one trace. Combine modes with |. Sizes use logical Fyne units.
+const connections = Lines | Spline | Hermite
+
+// Series describes one trace. Combine modes with |. Hermite takes precedence
+// over Spline, and either overrides Lines. Sizes use logical Fyne units.
 // Explicit X and Y are paired up to the shorter length. Non-finite coordinates
 // and nonpositive values on log axes create gaps and do not affect autoscaling.
 type Series struct {
-	Name       string // Empty names are omitted from the legend.
-	X          Source // Optional; defaults to 0, 1, 2, ...
-	Y          Source // Required.
-	Mode       Mode
-	PointSize  float32       // Diameter; default 6.
-	LineWidth  float32       // Stroke width; default 2.
-	BarFill    float32       // Fraction of the available slot in (0, 1]; default 0.8.
-	Color      color.Color   // Nil selects a color by series index.
-	Outline    Outline       // Applies to the trace and its legend sample.
-	NameColors []color.Color // Per rune in Name; missing or nil entries use LegendText.
+	Name          string // Empty names are omitted from the legend.
+	X             Source // Optional; defaults to 0, 1, 2, ...
+	Y             Source // Required.
+	Mode          Mode
+	PointSize     float32        // Diameter; default 6.
+	LineWidth     float32        // Stroke width; default 2.
+	BarFill       float32        // Fraction of the available slot in (0, 1]; default 0.8.
+	Color         color.Color    // Nil selects a color by series index.
+	Outline       Outline        // Applies to the trace and its legend sample.
+	NameColors    []color.Color  // Per rune in Name; missing or nil entries use LegendText.
+	SplineOptions *SplineOptions // Nil uses natural boundaries without slope limiting.
 }
 
 // Style overrides theme defaults for the plot and legend.
@@ -98,6 +104,10 @@ func (p *Plot) SetSeries(series ...Series) {
 	for i := range p.series {
 		s := &p.series[i]
 		s.NameColors = slices.Clone(s.NameColors)
+		if s.SplineOptions != nil {
+			options := *s.SplineOptions
+			s.SplineOptions = &options
+		}
 		if s.Mode == 0 {
 			s.Mode = Lines
 		}

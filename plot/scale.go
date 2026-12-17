@@ -12,6 +12,7 @@ type point struct{ x, y float64 }
 type trace struct {
 	Series
 	points []point
+	curves []controls // Indexed by the left knot, before mapping to pixels.
 }
 
 type barGroup struct {
@@ -114,6 +115,9 @@ func (p *Plot) snapshot() (chart, error) {
 				}
 				c.bars[q.x].count++
 			}
+		}
+		if s.Mode&(Spline|Hermite) != 0 {
+			t.interpolate(&c.y)
 		}
 		c.traces = append(c.traces, t)
 	}
